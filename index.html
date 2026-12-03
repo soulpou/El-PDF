@@ -94,6 +94,13 @@ body.dragging #empty .box,body.dragging #viewer{outline:3px dashed var(--accent)
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1d2330;color:#fff;padding:8px 14px;border-radius:8px;
   z-index:40;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.show{opacity:1}
+#dlg{position:fixed;inset:0;z-index:35;background:rgba(20,25,35,.35);display:flex;align-items:center;justify-content:center;padding:16px}
+#dlg .box{background:#fff;border-radius:12px;padding:18px;max-width:380px;width:100%;box-shadow:0 12px 32px rgba(0,0,0,.25)}
+#dlg p{margin:0 0 12px;white-space:pre-line}
+#dlg input{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;margin-bottom:12px;font-size:16px}
+#dlg .btns{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+#dlg .btns button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 14px}
+#dlg .btns button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 [hidden]{display:none!important}
 
 @media (max-width:760px){
@@ -174,6 +181,7 @@ body.dragging #empty .box,body.dragging #viewer{outline:3px dashed var(--accent)
 </div>
 <div id="busy" hidden><div id="busyText">Jobber…</div></div>
 <div id="toast"></div>
+<div id="dlg" hidden><div class="box"><p id="dlgMsg"></p><input id="dlgInput" hidden><div class="btns" id="dlgBtns"></div></div></div>
 <input type="file" id="fileOpen" accept="application/pdf,.pdf" hidden>
 <input type="file" id="fileAppend" accept="application/pdf,.pdf" multiple hidden>
 
@@ -211,6 +219,7 @@ let currentIdx = 0;
 const $ = s => document.querySelector(s);
 const viewer = $('#viewer'), pagesEl = $('#pages'), thumbsEl = $('#thumbs'), commentsEl = $('#comments');
 const mctx = document.createElement('canvas').getContext('2d');
+const platformDownloads = (window.claude && window.claude.use) ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
 
 /* =========================================================
    Helpers
@@ -297,6 +306,22 @@ function moveAnn(a, dx, dy) {
   else { a.x += dx; a.y += dy; }
 }
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200); }
+// In-page dialog (alert/confirm/prompt are blocked in sandboxed frames)
+function ask(msg, buttons = [{ label: 'OK', value: true, primary: true }], input) {
+  return new Promise(res => {
+    const d = $('#dlg'), inp = $('#dlgInput'), bt = $('#dlgBtns');
+    $('#dlgMsg').textContent = msg; inp.hidden = !input; inp.type = input || 'text'; inp.value = '';
+    bt.innerHTML = '';
+    const done = v => { d.hidden = true; d.onkeydown = null; res(v); };
+    buttons.forEach(b => {
+      const el = document.createElement('button'); el.textContent = b.label; if (b.primary) el.className = 'primary';
+      el.onclick = () => done(input && b.value === true ? inp.value : b.value); bt.appendChild(el);
+    });
+    d.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') done(null); if (e.key === 'Enter') { const p = buttons.find(b => b.primary); if (p) done(input && p.value === true ? inp.value : p.value); } };
+    d.hidden = false; setTimeout(() => (input ? inp : bt.querySelector('.primary') || bt.firstChild).focus(), 0);
+  });
+}
+const yesNo = (msg, yes = 'Ja', no = 'Avbryt') => ask(msg, [{ label: no, value: false }, { label: yes, value: true, primary: true }]);
 function busy(msg) { $('#busy').hidden = !msg; if (msg) $('#busyText').textContent = msg; }
 
 /* =========================================================
@@ -324,7 +349,7 @@ function redo() { if (!redoStack.length) return; undoStack.push(snapshot()); res
 async function loadFiles(files, append) {
   files = [...files].filter(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
   if (!files.length) return;
-  if (!append && state.dirty && state.pages.length && !confirm('Du har ulagrede endringer. Åpne ny fil likevel?')) return;
+  if (!append && state.dirty && state.pages.length && !(await yesNo('Du har ulagrede endringer. Åpne ny fil likevel?', 'Åpne'))) return;
   busy('Åpner…');
   try {
     if (!append) {
@@ -336,9 +361,11 @@ async function loadFiles(files, append) {
       const buf = new Uint8Array(await file.arrayBuffer());
       const bytes = new Uint8Array(buf);           // pdf.js detaches its buffer; keep a copy for export
       const task = pdfjsLib.getDocument({ data: buf });
-      task.onPassword = (cb, reason) => {
-        const pw = prompt(reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD ? 'Feil passord. Prøv igjen:' : `«${file.name}» er passordbeskyttet. Passord:`);
-        if (pw === null) task.destroy(); else cb(pw);
+      task.onPassword = async (cb, reason) => {
+        busy(null);
+        const pw = await ask(reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD ? 'Feil passord. Prøv igjen:' : `«${file.name}» er passordbeskyttet. Passord:`,
+          [{ label: 'Avbryt', value: null }, { label: 'Åpne', value: true, primary: true }], 'password');
+        if (pw === null) task.destroy(); else { busy('Åpner…'); cb(pw); }
       };
       const pdf = await task.promise;
       const di = state.docs.length;
@@ -357,7 +384,7 @@ async function loadFiles(files, append) {
     refreshComments(); updateUI();
   } catch (e) {
     console.error(e);
-    alert('Kunne ikke åpne PDF: ' + (e && e.message || e));
+    if (!/destroy/i.test(e && e.message || '')) ask('Kunne ikke åpne PDF: ' + (e && e.message || e));
   } finally { busy(null); }
 }
 
@@ -871,20 +898,32 @@ async function save() {
     const bytes = await exportPdf();
     const name = state.fileName.replace(/\.pdf$/i, '') + '-redigert.pdf';
     let saved = false;
-    if (window.showSaveFilePicker) {
+    if (window.claude && window.claude.use) {          // running as a published Claude artifact
+      const dl = await platformDownloads;
+      if (!dl) { ask('Lagring er ikke tilgjengelig i denne visningen. Åpne appen i nettleseren på claude.ai.'); return; }
+      busy(null);
+      try { await dl.save({ filename: name, data: new Blob([bytes], { type: 'application/pdf' }) }); saved = true; }
+      catch (e) {
+        if (e && e.code === 'declined') return;
+        if (e && e.code === 'rate_limited') return toast('Vent litt og prøv igjen');
+        if (e && e.code === 'host_unavailable') return ask('Denne appen kan ikke lagre filer her. Åpne siden i en nettleser eller på en PC.');
+        throw new Error(e && e.message || e && e.code || e);
+      }
+    }
+    if (!saved && window.showSaveFilePicker && !(window.claude && window.claude.use)) {
       try {
         const h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] });
         const w = await h.createWritable(); await w.write(bytes); await w.close(); saved = true;
       } catch (e) { if (e.name === 'AbortError') return; }
     }
-    if (!saved) {
+    if (!saved && !(window.claude && window.claude.use)) {
       const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
       const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
     }
     state.dirty = false; updateUI(); toast('Lagret ' + name);
   } catch (e) {
-    console.error(e); alert('Kunne ikke lagre: ' + (e && e.message || e));
+    console.error(e); ask('Kunne ikke lagre: ' + (e && e.message || e));
   } finally { busy(null); }
 }
 
@@ -966,9 +1005,10 @@ window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth =
 window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', e => {
   e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging');
-  const files = e.dataTransfer.files; if (!files.length) return;
-  const append = state.pages.length > 0 && confirm('Legge til sidene i dokumentet som er åpent?\n\nOK = legg til · Avbryt = åpne som nytt dokument');
-  loadFiles(files, append);
+  const files = [...e.dataTransfer.files]; if (!files.length) return;
+  if (!state.pages.length) return loadFiles(files, false);
+  ask('Hva vil du gjøre med filen(e)?', [{ label: 'Avbryt', value: null }, { label: 'Åpne som nytt', value: 'new' }, { label: 'Legg til sidene', value: 'add', primary: true }])
+    .then(v => v && loadFiles(files, v === 'add'));
 });
 
 // Keyboard
