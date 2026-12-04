@@ -118,6 +118,13 @@ body.dragging #empty .box,body.dragging #viewer{outline:3px dashed var(--accent)
 #notePop .row button.del{color:var(--danger)}
 #notePop .meta{font-size:11px;color:#7a6a12;margin-bottom:6px}
 
+#annChip{position:fixed;z-index:19;display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;border:1px solid #b8cbff;
+  background:#fff;color:var(--accent);font-weight:600;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.15);animation:chipIn .15s ease-out}
+#annChip svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#annChip kbd{font:11px system-ui;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;background:#f6f7f9}
+@media (pointer:coarse){#annChip kbd{display:none}}
+@keyframes chipIn{from{opacity:0;transform:translateY(4px)}}
+@media (prefers-reduced-motion:reduce){#annChip{animation:none}}
 #busy{position:fixed;inset:0;z-index:36;background:rgba(20,25,35,.35);display:flex;align-items:center;justify-content:center}
 #busy div{background:#fff;padding:14px 22px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1d2330;color:#fff;padding:8px 14px;border-radius:8px;
@@ -234,6 +241,7 @@ body.dragging #empty .box,body.dragging #viewer{outline:3px dashed var(--accent)
   <textarea id="noteText" placeholder="Skriv kommentar…"></textarea>
   <div class="row"><button class="del" id="noteDel">Slett</button><button id="noteClose">Ferdig</button></div>
 </div>
+<button id="annChip" hidden title="Skriv en kommentar til det du nettopp tegnet (Enter)"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H10l-6 4zM8 8.5h8M8 12h5"/></svg>Legg til kommentar <kbd>Enter</kbd></button>
 <div id="busy" hidden><div id="busyText">Jobber…</div></div>
 <div id="toast"></div>
 <div id="dlg" hidden><div class="box"><p id="dlgMsg"></p><input id="dlgInput" hidden><div class="btns" id="dlgBtns"></div></div></div>
@@ -253,6 +261,7 @@ const { PDFDocument, rgb, degrees, StandardFonts, LineCapStyle, PDFName, PDFStri
    ========================================================= */
 const FONT = 'Helvetica, Arial, sans-serif';
 const NOTE = 22;                         // note icon size (PDF points)
+const BADGE = 16;                        // comment badge on drawings (PDF points)
 const SWATCHES = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#ff9800', '#8e24aa', '#000000'];
 const state = {
   docs: [],          // {name, bytes, pdf}
@@ -356,6 +365,32 @@ function hitTest(p, x, y, mode) {
   }
   return null;
 }
+// Drawings (pen, rectangle, arrow, text) can carry a comment shown as a small badge at their top-right corner
+const commentKey = a => a.type === 'note' ? 'text' : 'comment';
+function badgeBox(a) { const b = bbox(a); return { x: b.x + b.w - BADGE / 2, y: b.y - BADGE / 2, w: BADGE, h: BADGE }; }
+function hitBadge(p, x, y) {
+  const tol = 4 / state.scale;
+  for (let i = p.annots.length - 1; i >= 0; i--) {
+    const a = p.annots[i]; if (!a.comment) continue;
+    const b = badgeBox(a);
+    if (x >= b.x - tol && x <= b.x + b.w + tol && y >= b.y - tol && y <= b.y + b.h + tol) return a;
+  }
+  return null;
+}
+function drawBadge(ctx, a) {
+  const { x, y } = badgeBox(a), s = BADGE;
+  ctx.save();
+  ctx.fillStyle = '#2563eb'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(x + 2, y); ctx.lineTo(x + s - 2, y); ctx.quadraticCurveTo(x + s, y, x + s, y + 2);
+  ctx.lineTo(x + s, y + s * 0.68); ctx.quadraticCurveTo(x + s, y + s * 0.72, x + s - 2, y + s * 0.72);
+  ctx.lineTo(x + s * 0.45, y + s * 0.72); ctx.lineTo(x + s * 0.2, y + s); ctx.lineTo(x + s * 0.25, y + s * 0.72);
+  ctx.lineTo(x + 2, y + s * 0.72); ctx.quadraticCurveTo(x, y + s * 0.72, x, y + s * 0.68); ctx.lineTo(x, y + 2); ctx.quadraticCurveTo(x, y, x + 2, y);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 4, y + 4.5); ctx.lineTo(x + s - 4, y + 4.5); ctx.moveTo(x + 4, y + 8); ctx.lineTo(x + s - 6, y + 8); ctx.stroke();
+  ctx.restore();
+}
+const annLabel = a => a.type === 'note' ? 'Kommentar' : a.type === 'text' ? 'Tekst'
+  : a.type === 'rect' ? 'Rektangel' : a.type === 'line' ? 'Pil' : (a.opacity ?? 1) < 1 ? 'Overstreking' : 'Tegning';
 function moveAnn(a, dx, dy) {
   if (a.type === 'pen') a.pts = a.pts.map(([x, y]) => [x + dx, y + dy]);
   else if (a.type === 'line') { a.x1 += dx; a.y1 += dy; a.x2 += dx; a.y2 += dy; }
@@ -716,6 +751,7 @@ function drawAnn(el) {
   const m = matrix(p, state.scale * dpr);
   ctx.setTransform(...m);
   for (const a of p.annots) if (a !== editingAnn) drawOne(ctx, a);
+  for (const a of p.annots) if (a.comment && a !== editingAnn) drawBadge(ctx, a);
   if (drag && drag.kind === 'draw' && drag.p.id === p.id) drawOne(ctx, drag.ann);
   if (selected && selected.pageId === p.id && p.annots.includes(selected.ann)) {
     const b = bbox(selected.ann), pad = 4 / state.scale;
@@ -835,18 +871,18 @@ thumbsEl.addEventListener('click', e => {
 function refreshComments() {
   const items = [];
   state.pages.forEach((p, i) => p.annots.forEach(a => {
-    if (a.type === 'note' || a.type === 'text') items.push({ p, i, a });
+    if (a.type === 'note' || a.type === 'text' || a.comment) items.push({ p, i, a });
   }));
   $('#cCount').textContent = items.length ? `(${items.length})` : '';
   commentsEl.innerHTML = items.length ? '' : '<div class="cempty">Ingen kommentarer eller tekstbokser ennå. Bruk Kommentar-verktøyet (C) eller Tekst (T).</div>';
   for (const { p, i, a } of items) {
     const d = document.createElement('div'); d.className = 'citem';
-    d.innerHTML = `<div class="meta">Side ${i + 1} · ${a.type === 'note' ? 'Kommentar' : 'Tekst'}</div><div class="txt"></div>`;
-    d.querySelector('.txt').textContent = a.text || '(tom)';
+    d.innerHTML = `<div class="meta">Side ${i + 1} · ${annLabel(a)}${a.type !== 'note' && a.comment ? ' med kommentar' : ''}</div><div class="txt"></div>`;
+    d.querySelector('.txt').textContent = a.type === 'note' ? (a.text || '(tom)') : a.type === 'text' ? a.text + (a.comment ? '\n💬 ' + a.comment : '') : a.comment;
     d.onclick = () => {
       scrollToPage(i);
       selected = { pageId: p.id, ann: a }; redrawAll();
-      if (a.type === 'note') setTimeout(() => openNote(p, a, false), 350);
+      if (a.type === 'note' || a.comment) setTimeout(() => openNote(p, a, false), 350);
     };
     commentsEl.appendChild(d);
   }
@@ -866,6 +902,9 @@ pagesEl.addEventListener('pointerdown', e => {
   const t = state.tool;
   if (noteCtx) closeNote();
   if (activeEditor) { activeEditor.finish(true); if (t === 'text') { e.preventDefault(); return; } }
+  hideChip();
+  const badge = t !== 'eraser' && hitBadge(p, x, y);
+  if (badge) { e.preventDefault(); openNote(p, badge, false); return; }
 
   if (t === 'hand') {
     const hit = hitTest(p, x, y);
@@ -896,7 +935,7 @@ pagesEl.addEventListener('pointerdown', e => {
     selected = hit ? { pageId: p.id, ann: hit } : null;
     if (hit) {
       if (e.detail === 2 && hit.type === 'text') { editText(p, el, hit); return; }
-      if (e.detail === 2 && hit.type === 'note') { openNote(p, hit, false); return; }
+      if (e.detail === 2 && hit.type !== 'text') { openNote(p, hit, false); return; }
       drag = { kind: 'move', p, el, ann: hit, lx: x, ly: y, pushed: false };
       syncStyleToSelection();
     }
@@ -932,7 +971,7 @@ function endDrag() {
     let keep = true;
     if (a.type === 'rect') { if (Math.abs(a.w) < 2 && Math.abs(a.h) < 2) keep = false; else { a.x = Math.min(a.x, a.x + a.w); a.y = Math.min(a.y, a.y + a.h); a.w = Math.abs(a.w); a.h = Math.abs(a.h); } }
     if (a.type === 'line' && Math.hypot(a.x2 - a.x1, a.y2 - a.y1) < 3) keep = false;
-    if (keep) { pushHistory(); d.p.annots.push(a); }
+    if (keep) { pushHistory(); d.p.annots.push(a); showChip(d.p, a); }
     drawAnn(d.el);
   } else if (d.kind === 'move' && d.pushed) refreshComments();
 }
@@ -999,35 +1038,63 @@ function editText(p, el, ann, x, y) {
 
 /* ---------- Note popup ---------- */
 function openNote(p, a, isNew) {
-  closeEditors(true);
+  closeEditors(true); hideChip();
   const el = pageEl(p.id); if (!el) return;
-  noteCtx = { p, ann: a, isNew, orig: a.text };
+  const key = commentKey(a);
+  noteCtx = { p, ann: a, isNew, orig: a[key] || '', key };
   const i = state.pages.indexOf(p);
-  $('#noteMeta').textContent = `Kommentar · side ${i + 1}`;
-  $('#noteText').value = a.text;
+  $('#noteMeta').textContent = key === 'text' ? `Kommentar · side ${i + 1}` : `Kommentar til ${annLabel(a).toLowerCase()} · side ${i + 1}`;
+  $('#noteDel').textContent = key === 'text' ? 'Slett' : 'Fjern kommentar';
+  $('#noteText').value = a[key] || '';
   const pop = $('#notePop'); pop.hidden = false;
   const r = el.getBoundingClientRect();
-  const [sx, sy] = apply(matrix(p, state.scale), a.x + NOTE, a.y);
+  const b = key === 'text' ? { x: a.x + NOTE, y: a.y } : (bb => ({ x: bb.x + bb.w, y: bb.y }))(badgeBox(a));
+  const [sx, sy] = apply(matrix(p, state.scale), b.x, b.y);
   const left = clamp(r.left + sx + 8, 8, window.innerWidth - pop.offsetWidth - 8);
   const top = clamp(r.top + sy, 56, window.innerHeight - pop.offsetHeight - 8);
   pop.style.left = left + 'px'; pop.style.top = top + 'px';
-  setTimeout(() => $('#noteText').focus(), 0);
+  $('#noteText').focus();
+  setTimeout(() => { if (noteCtx) $('#noteText').focus(); }, 0);
 }
 function closeNote(del) {
   if (!noteCtx) return;
-  const { p, ann, isNew, orig } = noteCtx; noteCtx = null;
+  const { p, ann, isNew, orig, key } = noteCtx; noteCtx = null;
   $('#notePop').hidden = true;
   const v = $('#noteText').value.trim();
   const idx = p.annots.indexOf(ann);
-  if (del || !v) {
-    if (idx >= 0) { if (isNew) undoStack.pop(); else pushHistory(); p.annots.splice(idx, 1); }
-  } else if (v !== orig) {
-    if (!isNew) pushHistory();
-    ann.text = v;
+  if (key === 'text') {                                   // sticky note: empty = remove the note
+    if (del || !v) {
+      if (idx >= 0) { if (isNew) undoStack.pop(); else pushHistory(); p.annots.splice(idx, 1); }
+    } else if (v !== orig) { if (!isNew) pushHistory(); ann.text = v; }
+    if (selected && selected.ann === ann && (del || !v)) selected = null;
+  } else if (idx >= 0) {                                  // comment on a drawing: the drawing stays
+    const nv = del ? '' : v;
+    if (nv !== orig) { pushHistory(); if (nv) ann.comment = nv; else delete ann.comment; }
   }
-  if (selected && selected.ann === ann && (del || !v)) selected = null;
   redrawPage(p); refreshComments(); updateUI();
 }
+// "Add comment" chip shown right after a drawing is finished
+let chipCtx = null, chipTimer;
+function showChip(p, a) {
+  const el = pageEl(p.id); if (!el) return;
+  const bb = badgeBox(a);
+  const [sx, sy] = apply(matrix(p, state.scale), bb.x + bb.w, bb.y);
+  const r = el.getBoundingClientRect(), chip = $('#annChip');
+  chip.hidden = false;
+  chip.style.left = clamp(r.left + sx + 6, 8, window.innerWidth - chip.offsetWidth - 8) + 'px';
+  chip.style.top = clamp(r.top + sy - chip.offsetHeight - 4, 56, window.innerHeight - chip.offsetHeight - 8) + 'px';
+  chipCtx = { pageId: p.id, ann: a };
+  clearTimeout(chipTimer); chipTimer = setTimeout(hideChip, 7000);
+}
+function hideChip() { chipCtx = null; clearTimeout(chipTimer); $('#annChip').hidden = true; }
+function chipOpen() {
+  if (!chipCtx) return;
+  const p = pageById(chipCtx.pageId), a = chipCtx.ann;
+  hideChip();
+  if (p && p.annots.includes(a)) openNote(p, a, false);
+}
+$('#annChip').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); chipOpen(); });
+viewer.addEventListener('scroll', () => { if (chipCtx) hideChip(); }, { passive: true });
 $('#noteClose').onclick = () => closeNote(false);
 $('#noteDel').onclick = () => closeNote(true);
 $('#noteText').addEventListener('keydown', e => {
@@ -1081,7 +1148,21 @@ async function exportPdf() {
           const [bx, by] = cv(...tfm(a, 0, a.size * 0.8 + i * a.size * 1.2));
           page.drawText(enc(ln), { x: bx, y: by, size: a.size, font, color: hex(a.color), rotate: degrees(ang) });
         });
-      } else if (a.type === 'note') {
+      }
+      if (a.comment) {
+        const bb = badgeBox(a);
+        const [px, py] = cv(bb.x, bb.y), [qx, qy] = cv(bb.x + bb.w, bb.y + bb.h);
+        const ctx = out.context;
+        const ref = ctx.register(ctx.obj({
+          Type: 'Annot', Subtype: 'Text', Name: 'Comment', F: 4, Open: false,
+          Rect: [Math.min(px, qx), Math.min(py, qy), Math.max(px, qx), Math.max(py, qy)],
+          Contents: PDFHexString.fromText(a.comment), T: PDFHexString.fromText('PDF Studio'),
+          Subj: PDFHexString.fromText(annLabel(a)), M: PDFString.fromDate(new Date()), C: [0.15, 0.39, 0.92],
+        }));
+        const arr = page.node.lookupMaybe(PDFName.of('Annots'), PDFArray);
+        if (arr) arr.push(ref); else page.node.set(PDFName.of('Annots'), ctx.obj([ref]));
+      }
+      if (a.type === 'note') {
         const [px, py] = cv(a.x, a.y), [qx, qy] = cv(a.x + NOTE, a.y + NOTE);
         const ctx = out.context;
         const annot = ctx.obj({
@@ -1239,7 +1320,9 @@ window.addEventListener('keydown', e => {
     e.preventDefault(); const p = pageById(selected.pageId); pushHistory();
     p.annots.splice(p.annots.indexOf(selected.ann), 1); selected = null; redrawPage(p); refreshComments();
   }
-  else if (k === 'escape') { selected = null; redrawAll(); updateUI(); }
+  else if (k === 'enter' && !mod && chipCtx) { e.preventDefault(); chipOpen(); }
+  else if (k === 'enter' && !mod && selected) { e.preventDefault(); const p = pageById(selected.pageId); if (selected.ann.type === 'text') editText(p, pageEl(p.id), selected.ann); else openNote(p, selected.ann, false); }
+  else if (k === 'escape') { hideChip(); selected = null; redrawAll(); updateUI(); }
   else if (!mod && !e.altKey) {
     const map = { h: 'hand', v: 'select', p: 'pen', m: 'hl', r: 'rect', a: 'arrow', t: 'text', c: 'note', e: 'eraser' };
     if (map[k]) setTool(map[k]);

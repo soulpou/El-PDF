@@ -25,6 +25,7 @@ Etter første besøk virker appen helt uten nett. Når du er på nett, hentes ny
 - Kommentarer (gule notater) – lagres som ekte PDF-kommentarer som vises i Acrobat, Edge, Preview osv.
 - Velg/flytt (V), endre farge/tykkelse på valgt objekt, slett med Delete
 - Viskelær
+- Kommentar rett på en tegning: når du er ferdig med en strek, et rektangel eller en pil, trykk *Legg til kommentar* (eller Enter). Tegningen får en blå boble – klikk på den for å lese eller endre. Med Velg-verktøyet: dobbeltklikk eller Enter på en tegning.
 - Panel med alle kommentarer og tekstbokser
 
 **Kombinere filer**
@@ -59,6 +60,7 @@ Etter første besøk virker appen helt uten nett. Når du er på nett, hentes ny
 | Ctrl+Z / Ctrl+Y | Angre / gjør om |
 | Ctrl+S / Ctrl+O | Lagre / åpne |
 | Ctrl + / − / 0 | Zoom inn / ut / tilpass |
+| Enter | Kommentar til det du nettopp tegnet / det som er valgt |
 | Delete | Slett valgt objekt |
 
 ## Kjøre lokalt
