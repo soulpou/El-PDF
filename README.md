@@ -1,6 +1,16 @@
 # PDF Studio
 
-En enkel PDF-app som kjører helt i nettleseren – ingen server, ingen opplasting. Åpne `index.html` (eller den publiserte versjonen) og dra inn en PDF.
+En enkel PDF-app som kjører helt i nettleseren – ingen server, ingen opplasting.
+
+**Åpne appen:** https://soulpou.github.io/El-PDF/
+
+## Installere som app (virker uten nett)
+
+- **PC (Chrome/Edge):** trykk *Installer* i verktøylinja, eller installer-ikonet i adressefeltet. Appen får eget vindu og ikon, og kan velges under «Åpne med» for PDF-filer.
+- **Android:** Chrome-menyen → *Installer app* / *Legg til på startskjermen*.
+- **iPhone/iPad:** Safari → Del → *Legg til på Hjem-skjerm*.
+
+Etter første besøk virker appen helt uten nett. Når du er på nett, hentes nye versjoner automatisk.
 
 ## Funksjoner
 
@@ -56,6 +66,7 @@ python -m http.server 8000
 ## Teknisk
 
 - `index.html` – hele appen (HTML, CSS og JS i én fil)
+- `manifest.webmanifest`, `sw.js`, `icons/` – gjør den installerbar og brukbar uten nett (PWA). Øk `VERSION` i `sw.js` når bibliotekene i `lib/` byttes ut.
 - `lib/` – [PDF.js](https://github.com/mozilla/pdf.js) 3.11.174 (visning) og [pdf-lib](https://github.com/Hopding/pdf-lib) 1.17.1 (lagring). Lagt inn lokalt så appen virker uten nett.
 
 Annoteringer lagres internt i sidens opprinnelige koordinatsystem (PDF-punkter), så de følger med når sider roteres, og konverteres til PDF-koordinater ved lagring.
@@ -65,4 +76,4 @@ Annoteringer lagres internt i sidens opprinnelige koordinatsystem (PDF-punkter),
 - Tekst lagres med standardfonten Helvetica: æøå og vanlige vestlige tegn virker, men spesialtegn som ✓ og emoji blir til `?`. (Kan løses ved å bygge inn en Unicode-font.)
 - Eksisterende tekst i PDF-en kan ikke redigeres – bare dekkes over/legges til.
 - Tegninger blir flate (innbrent) ved lagring; bare kommentarer forblir redigerbare i andre programmer.
-- Ideer: tekstsøk, signatur, utfylling av skjema, lagre arbeid automatisk mellom økter, installerbar PWA.
+- Ideer: tekstsøk, signatur, utfylling av skjema, lagre arbeid automatisk mellom økter.

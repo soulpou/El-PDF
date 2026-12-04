@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PDF Studio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2563eb">
+<link rel="icon" type="image/png" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PDF Studio">
 <style>
 :root{
   --bg:#eef0f3; --panel:#ffffff; --line:#d9dde3; --text:#1d2330; --muted:#6b7280;
@@ -16,7 +22,7 @@ button{cursor:pointer}
 body{display:flex;flex-direction:column;overflow:hidden}
 
 /* ---------- Toolbar ---------- */
-#toolbar{display:flex;align-items:center;gap:6px;padding:6px 8px;background:var(--panel);border-bottom:1px solid var(--line);
+#toolbar{display:flex;align-items:center;gap:6px;padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px calc(8px + env(safe-area-inset-left));background:var(--panel);border-bottom:1px solid var(--line);
   overflow-x:auto;scrollbar-width:thin;flex:none}
 .group{display:flex;align-items:center;gap:2px;padding-right:6px;margin-right:2px;border-right:1px solid var(--line);flex:none}
 .group:last-child{border-right:0}
@@ -151,6 +157,9 @@ body.dragging #empty .box,body.dragging #viewer{outline:3px dashed var(--accent)
   </div>
   <div class="group">
     <input id="pageNum" value="0" inputmode="numeric"> <span class="small">/ <span id="pageCount">0</span></span>
+  </div>
+  <div class="group" id="installGroup" hidden>
+    <button class="tb" id="btnInstall" title="Installer PDF Studio som app (virker uten nett)"><svg viewBox="0 0 24 24"><path d="M4 15v4h16v-4M12 3v11M8 10l4 4 4-4"/></svg><span class="lbl">Installer</span></button>
   </div>
 </header>
 
@@ -1035,6 +1044,30 @@ window.addEventListener('keydown', e => {
   }
 });
 window.addEventListener('beforeunload', e => { if (state.dirty && state.pages.length) { e.preventDefault(); e.returnValue = ''; } });
+
+/* =========================================================
+   Installable app (PWA): offline use, install button, open PDFs from the file manager
+   ========================================================= */
+const inClaude = !!(window.claude && window.claude.use);
+if ('serviceWorker' in navigator && !inClaude && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(e => console.warn('Service worker:', e));
+}
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; $('#installGroup').hidden = false; });
+window.addEventListener('appinstalled', () => { installPrompt = null; $('#installGroup').hidden = true; toast('PDF Studio er installert'); });
+$('#btnInstall').onclick = async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice.catch(() => null);
+  installPrompt = null; $('#installGroup').hidden = true;
+};
+if ('launchQueue' in window) {
+  window.launchQueue.setConsumer(async params => {
+    if (!params.files || !params.files.length) return;
+    const files = await Promise.all(params.files.map(h => h.getFile()));
+    loadFiles(files, false);
+  });
+}
 
 setTool('hand');
 updateUI();
