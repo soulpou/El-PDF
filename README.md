@@ -27,6 +27,13 @@ Etter første besøk virker appen helt uten nett. Når du er på nett, hentes ny
 - Viskelær
 - Panel med alle kommentarer og tekstbokser
 
+**Kombinere filer**
+- *Kombiner* åpner en egen visning der hver PDF vises som et kort med filnavn, forhåndsvisning og antall sider
+- Ordne rekkefølgen ved å dra kortene, med ◀ ▶, eller *Sorter A–Å* (smart sortering: «Tegning 2» før «Tegning 10»)
+- Velg filnavn, og trykk *Kombiner og lagre* – eller *Kombiner og rediger* for å tegne/kommentere først
+- Velger du flere filer i *Åpne*, går appen rett til kombiner-visningen
+- I sidepanelet står filnavnet over sidene som kom fra hver fil
+
 **Redigere sider**
 - Roter, slett og flytt sider
 - Legg til sider fra andre PDF-er (slå sammen dokumenter)

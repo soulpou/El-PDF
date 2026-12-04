@@ -87,6 +87,29 @@ main{flex:1;display:flex;min-height:0}
 #empty p{color:var(--muted);margin:0 0 18px}
 body.dragging #empty .box,body.dragging #viewer{outline:3px dashed var(--accent);outline-offset:-10px}
 
+#combine{position:fixed;inset:0;z-index:25;background:var(--bg);display:flex;flex-direction:column}
+.chead{display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.chead h2{margin:0 6px 0 0;font-size:17px}
+.chead #csummary{margin-right:auto}
+.chead .tb{border-color:var(--line)}
+.chead .tb.primary{border-color:var(--accent)}
+#cempty{flex:1;display:flex;align-items:center;justify-content:center;padding:20px}
+#cempty .box{border:2px dashed #b9c0cc;border-radius:16px;padding:34px 26px;text-align:center;max-width:480px;background:rgba(255,255,255,.6)}
+#cempty p{color:var(--muted);margin:0 0 16px}
+#cgrid{flex:1;overflow:auto;padding:18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:16px;align-content:start}
+.ccard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;position:relative;cursor:grab;touch-action:pan-y;user-select:none;transition:box-shadow .15s}
+.ccard:hover{box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.ccard.dragging{opacity:.55;outline:2px dashed var(--accent);cursor:grabbing}
+.cthumb{height:180px;display:flex;align-items:center;justify-content:center;background:#f4f5f8;border-radius:8px;pointer-events:none}
+.cthumb canvas{box-shadow:0 1px 4px rgba(0,0,0,.25);background:#fff}
+.cname{font-weight:600;font-size:13px;margin-top:9px;line-height:1.3;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cinfo{font-size:12px;color:var(--muted);margin-top:2px}
+.cnum{position:absolute;top:4px;left:4px;z-index:1;background:var(--accent);color:#fff;border-radius:10px;font-size:11px;font-weight:600;padding:1px 8px}
+.cbtns{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.cbtns button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 9px;font-size:12px}
+.cbtns button:disabled{opacity:.3}
+.cbtns button.del:hover{color:var(--danger);border-color:var(--danger)}
+.tfile{font-size:11px;font-weight:600;color:var(--text);background:#eef2fb;border-radius:6px;padding:4px 7px;margin:4px 0 8px;word-break:break-word}
 #notePop{position:fixed;z-index:20;width:260px;background:#fff8c5;border:1px solid #e5d36b;border-radius:10px;
   box-shadow:0 8px 24px rgba(0,0,0,.18);padding:10px}
 #notePop textarea{width:100%;height:110px;border:1px solid #e5d36b;border-radius:6px;padding:6px;background:#fffdf0;resize:vertical}
@@ -95,7 +118,7 @@ body.dragging #empty .box,body.dragging #viewer{outline:3px dashed var(--accent)
 #notePop .row button.del{color:var(--danger)}
 #notePop .meta{font-size:11px;color:#7a6a12;margin-bottom:6px}
 
-#busy{position:fixed;inset:0;z-index:30;background:rgba(20,25,35,.35);display:flex;align-items:center;justify-content:center}
+#busy{position:fixed;inset:0;z-index:36;background:rgba(20,25,35,.35);display:flex;align-items:center;justify-content:center}
 #busy div{background:#fff;padding:14px 22px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1d2330;color:#fff;padding:8px 14px;border-radius:8px;
   z-index:40;opacity:0;transition:opacity .2s;pointer-events:none}
@@ -123,6 +146,7 @@ body.dragging #empty .box,body.dragging #viewer{outline:3px dashed var(--accent)
   <div class="group">
     <button class="tb" id="btnSidebar" title="Vis/skjul sidepanel"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     <button class="tb" data-cmd="open" title="Åpne PDF (Ctrl+O)"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg><span class="lbl">Åpne</span></button>
+    <button class="tb" data-cmd="combine" title="Kombiner flere PDF-filer til én"><svg viewBox="0 0 24 24"><path d="M4 4h7v9H4zM13 11h7v9h-7zM11 8.5h4.5V11M13 15.5H8.5V13"/></svg><span class="lbl">Kombiner</span></button>
     <button class="tb" data-cmd="append" title="Legg til sider fra andre PDF-er"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM12 10v7M8.5 13.5h7"/></svg><span class="lbl">Legg til</span></button>
     <button class="tb primary" data-cmd="save" title="Lagre som PDF (Ctrl+S)"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lbl">Lagre</span></button>
   </div>
@@ -176,12 +200,34 @@ body.dragging #empty .box,body.dragging #viewer{outline:3px dashed var(--accent)
     <div id="empty"><div class="box">
       <h1>PDF Studio</h1>
       <p>Les, tegn, skriv, kommenter og rydd i sider. Alt skjer lokalt i nettleseren – filen lastes ikke opp noe sted.</p>
-      <button class="tb primary" data-cmd="open" style="margin:0 auto;height:40px;padding:0 18px">Åpne PDF</button>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        <button class="tb primary" data-cmd="open" style="height:40px;padding:0 18px">Åpne PDF</button>
+        <button class="tb" data-cmd="combine" style="height:40px;padding:0 18px;border-color:var(--line);background:#fff">Kombiner filer</button>
+      </div>
       <p class="small" style="margin:14px 0 0">…eller dra og slipp en PDF hit</p>
     </div></div>
     <div id="pages" class="reading"></div>
   </div>
 </main>
+
+<section id="combine" hidden>
+  <div class="chead">
+    <h2>Kombiner filer</h2>
+    <span id="csummary" class="small"></span>
+    <label class="small" style="display:flex;align-items:center;gap:5px">Filnavn
+      <input id="cName" value="Kombinert" style="width:170px;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:14px"><span>.pdf</span></label>
+    <button class="tb" id="cAdd"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Legg til filer</button>
+    <button class="tb" id="cSort">Sorter A–Å</button>
+    <button class="tb" id="cClose">Avbryt</button>
+    <button class="tb" id="cOpen" title="Åpne resultatet for å tegne, kommentere eller ordne enkeltsider">Kombiner og rediger</button>
+    <button class="tb primary" id="cGo">Kombiner og lagre</button>
+  </div>
+  <div id="cempty"><div class="box">
+    <p>Legg til PDF-filene du vil slå sammen – med knappen under, eller dra og slipp dem hit.<br>Dra kortene (eller bruk ◀ ▶) for å bestemme rekkefølgen.</p>
+    <button class="tb primary" id="cAdd2" style="height:40px;padding:0 18px;margin:0 auto">Legg til filer</button>
+  </div></div>
+  <div id="cgrid"></div>
+</section>
 
 <div id="notePop" hidden>
   <div class="meta" id="noteMeta">Kommentar</div>
@@ -191,7 +237,8 @@ body.dragging #empty .box,body.dragging #viewer{outline:3px dashed var(--accent)
 <div id="busy" hidden><div id="busyText">Jobber…</div></div>
 <div id="toast"></div>
 <div id="dlg" hidden><div class="box"><p id="dlgMsg"></p><input id="dlgInput" hidden><div class="btns" id="dlgBtns"></div></div></div>
-<input type="file" id="fileOpen" accept="application/pdf,.pdf" hidden>
+<input type="file" id="fileOpen" accept="application/pdf,.pdf" multiple hidden>
+<input type="file" id="fileCombine" accept="application/pdf,.pdf" multiple hidden>
 <input type="file" id="fileAppend" accept="application/pdf,.pdf" multiple hidden>
 
 <script src="lib/pdf.min.js"></script>
@@ -210,7 +257,7 @@ const SWATCHES = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#ff9800', '#8e24a
 const state = {
   docs: [],          // {name, bytes, pdf}
   pages: [],         // {id, doc, index, rot, annots:[]}
-  scale: 1, fit: 'width', tool: 'hand', dirty: false, fileName: 'dokument.pdf',
+  scale: 1, fit: 'width', tool: 'hand', dirty: false, fileName: 'dokument.pdf', combined: false,
   colors: { pen: '#e53935', hl: '#fdd835', rect: '#e53935', arrow: '#e53935', text: '#000000', note: '#fdd835' },
   widths: { pen: 3, hl: 14, rect: 3, arrow: 3, eraser: 10 },
   fontSize: 16,
@@ -355,47 +402,194 @@ function redo() { if (!redoStack.length) return; undoStack.push(snapshot()); res
 /* =========================================================
    Loading
    ========================================================= */
+const isPdf = f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name);
+// Read one file with pdf.js. Returns {name, bytes, pdf}, or null if the user cancelled a password prompt.
+async function openPdf(file, busyMsg) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const bytes = new Uint8Array(buf);             // pdf.js detaches its buffer; keep a copy for export
+  const task = pdfjsLib.getDocument({ data: buf });
+  let cancelled = false;
+  task.onPassword = async (cb, reason) => {
+    busy(null);
+    const pw = await ask(reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD ? 'Feil passord. Prøv igjen:' : `«${file.name}» er passordbeskyttet. Passord:`,
+      [{ label: 'Avbryt', value: null }, { label: 'Åpne', value: true, primary: true }], 'password');
+    if (pw === null) { cancelled = true; task.destroy(); } else { busy(busyMsg || 'Åpner…'); cb(pw); }
+  };
+  try { return { name: file.name, bytes, pdf: await task.promise }; }
+  catch (e) { if (cancelled) return null; throw e; }
+}
+async function addDocToState(d) {
+  const di = state.docs.length;
+  state.docs.push({ name: d.name, bytes: d.bytes, pdf: d.pdf });
+  for (let i = 0; i < d.pdf.numPages; i++) {
+    const proxy = await d.pdf.getPage(i + 1);
+    const vp = proxy.getViewport({ scale: 1 });
+    meta.set(di + ':' + i, { proxy, vp, W: vp.width, H: vp.height });
+    state.pages.push({ id: nextId++, doc: di, index: i, rot: 0, annots: [] });
+  }
+}
+function resetDocument() {
+  closeEditors(false);
+  state.docs = []; state.pages = []; meta.clear(); undoStack = []; redoStack = []; selected = null;
+  state.dirty = false; state.combined = false;
+}
+function showDocument(fresh) {
+  $('#empty').hidden = true;
+  rebuild();
+  if (fresh) { state.fit = 'width'; applyFit(); viewer.scrollTop = 0; }
+  refreshComments(); updateUI();
+}
 async function loadFiles(files, append) {
-  files = [...files].filter(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
+  files = [...files].filter(isPdf);
   if (!files.length) return;
+  if (!append && files.length > 1) return openCombine(files);   // several files picked → combine view
   if (!append && state.dirty && state.pages.length && !(await yesNo('Du har ulagrede endringer. Åpne ny fil likevel?', 'Åpne'))) return;
   busy('Åpner…');
   try {
-    if (!append) {
-      closeEditors(false);
-      state.docs = []; state.pages = []; meta.clear(); undoStack = []; redoStack = []; selected = null;
-      state.fileName = files[0].name; state.dirty = false;
-    } else pushHistory();
-    for (const file of files) {
-      const buf = new Uint8Array(await file.arrayBuffer());
-      const bytes = new Uint8Array(buf);           // pdf.js detaches its buffer; keep a copy for export
-      const task = pdfjsLib.getDocument({ data: buf });
-      task.onPassword = async (cb, reason) => {
-        busy(null);
-        const pw = await ask(reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD ? 'Feil passord. Prøv igjen:' : `«${file.name}» er passordbeskyttet. Passord:`,
-          [{ label: 'Avbryt', value: null }, { label: 'Åpne', value: true, primary: true }], 'password');
-        if (pw === null) task.destroy(); else { busy('Åpner…'); cb(pw); }
-      };
-      const pdf = await task.promise;
-      const di = state.docs.length;
-      state.docs.push({ name: file.name, bytes, pdf });
-      for (let i = 0; i < pdf.numPages; i++) {
-        const proxy = await pdf.getPage(i + 1);
-        const vp = proxy.getViewport({ scale: 1 });
-        meta.set(di + ':' + i, { proxy, vp, W: vp.width, H: vp.height });
-        state.pages.push({ id: nextId++, doc: di, index: i, rot: 0, annots: [] });
-      }
-    }
-    $('#empty').hidden = true;
-    rebuild();
-    if (!append) { state.fit = 'width'; applyFit(); viewer.scrollTop = 0; }
-    else toast(`La til ${files.length} fil(er)`);
-    refreshComments(); updateUI();
+    const loaded = [];
+    for (const f of files) { const d = await openPdf(f); if (d) loaded.push(d); }
+    if (!loaded.length) return;
+    if (!append) { resetDocument(); state.fileName = loaded[0].name; } else pushHistory();
+    for (const d of loaded) await addDocToState(d);
+    showDocument(!append);
+    if (append) toast(`La til ${loaded.length} fil(er)`);
   } catch (e) {
     console.error(e);
-    if (!/destroy/i.test(e && e.message || '')) ask('Kunne ikke åpne PDF: ' + (e && e.message || e));
+    ask('Kunne ikke åpne PDF: ' + (e && e.message || e));
   } finally { busy(null); }
 }
+
+/* =========================================================
+   Combine files – one card per PDF, with file name, reorder, then merge
+   ========================================================= */
+let combineList = [];      // {id, name, bytes, pdf, thumb}
+let cdrag = null;
+const cgrid = $('#cgrid');
+async function openCombine(files) {
+  $('#combine').hidden = false;
+  renderCombine();
+  if (files && files.length) await addToCombine(files);
+}
+function closeCombine() { $('#combine').hidden = true; }
+async function addToCombine(files) {
+  files = [...files].filter(isPdf);
+  if (!files.length) return toast('Bare PDF-filer kan legges til');
+  try {
+    for (let i = 0; i < files.length; i++) {
+      busy(`Leser ${i + 1} av ${files.length}: ${files[i].name}`);
+      const d = await openPdf(files[i], `Leser ${files[i].name}`);
+      if (d) combineList.push({ id: nextId++, ...d });
+      renderCombine();
+    }
+  } catch (e) { console.error(e); ask('Kunne ikke lese en av filene: ' + (e && e.message || e)); }
+  finally { busy(null); }
+}
+async function combineThumb(it) {
+  if (it.thumb) return it.thumb;
+  const c = document.createElement('canvas');
+  it.thumb = c;
+  const page = await it.pdf.getPage(1);
+  const v1 = page.getViewport({ scale: 1 }), dpr = window.devicePixelRatio || 1;
+  const vp = page.getViewport({ scale: Math.min(150 / v1.width, 170 / v1.height) * dpr });
+  c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+  c.style.width = vp.width / dpr + 'px'; c.style.height = vp.height / dpr + 'px';
+  page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.catch(() => {});
+  return c;
+}
+function renderCombine() {
+  cgrid.innerHTML = '';
+  const n = combineList.length, pages = combineList.reduce((s, it) => s + it.pdf.numPages, 0);
+  $('#cempty').hidden = n > 0;
+  cgrid.hidden = n === 0;
+  $('#csummary').textContent = n ? `${n} fil${n === 1 ? '' : 'er'} · ${pages} side${pages === 1 ? '' : 'r'}` : '';
+  $('#cGo').disabled = $('#cOpen').disabled = n === 0;
+  $('#cSort').disabled = n < 2;
+  combineList.forEach((it, i) => {
+    const card = document.createElement('div');
+    card.className = 'ccard'; card.dataset.id = it.id;
+    card.innerHTML = `<span class="cnum">${i + 1}</span><div class="cthumb"></div><div class="cname"></div>
+      <div class="cinfo">${it.pdf.numPages} side${it.pdf.numPages === 1 ? '' : 'r'}</div>
+      <div class="cbtns"><span><button data-c="left" title="Flytt til venstre" ${i === 0 ? 'disabled' : ''}>◀</button>
+      <button data-c="right" title="Flytt til høyre" ${i === n - 1 ? 'disabled' : ''}>▶</button></span>
+      <button data-c="del" class="del" title="Fjern fra listen">✕</button></div>`;
+    const nm = card.querySelector('.cname'); nm.textContent = it.name; nm.title = it.name;
+    cgrid.appendChild(card);
+    combineThumb(it).then(c => card.querySelector('.cthumb').appendChild(c));
+  });
+}
+cgrid.addEventListener('click', e => {
+  const b = e.target.closest('button[data-c]'); if (!b) return;
+  const i = combineList.findIndex(it => it.id === +b.closest('.ccard').dataset.id);
+  if (b.dataset.c === 'del') combineList.splice(i, 1);
+  else { const j = b.dataset.c === 'left' ? i - 1 : i + 1; [combineList[i], combineList[j]] = [combineList[j], combineList[i]]; }
+  renderCombine();
+});
+// Drag cards to reorder (mouse and pen; on touch the ◀ ▶ buttons are used, so the list can still scroll)
+cgrid.addEventListener('pointerdown', e => {
+  const card = e.target.closest('.ccard');
+  if (!card || e.target.closest('button') || e.button > 0) return;
+  cdrag = { card, sx: e.clientX, sy: e.clientY, active: false };
+});
+window.addEventListener('pointermove', e => {
+  if (!cdrag) return;
+  if (!cdrag.active) {
+    if (Math.hypot(e.clientX - cdrag.sx, e.clientY - cdrag.sy) < 6) return;
+    cdrag.active = true; cdrag.card.classList.add('dragging'); document.body.style.userSelect = 'none';
+  }
+  e.preventDefault();
+  const over = document.elementFromPoint(e.clientX, e.clientY);
+  const el = over && over.closest('.ccard');
+  if (el && el !== cdrag.card) {
+    const r = el.getBoundingClientRect();
+    const after = e.clientX > r.left + r.width / 2;
+    cgrid.insertBefore(cdrag.card, after ? el.nextSibling : el);
+  }
+  const g = cgrid.getBoundingClientRect();                      // auto-scroll near the edges
+  if (e.clientY < g.top + 50) cgrid.scrollTop -= 12; else if (e.clientY > g.bottom - 50) cgrid.scrollTop += 12;
+});
+const endCDrag = () => {
+  if (!cdrag) return;
+  const d = cdrag; cdrag = null; document.body.style.userSelect = '';
+  if (!d.active) return;
+  const order = [...cgrid.children].map(c => +c.dataset.id);
+  combineList.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  renderCombine();
+};
+window.addEventListener('pointerup', endCDrag);
+window.addEventListener('pointercancel', endCDrag);
+
+let sortAsc = true;
+function sortCombine() {
+  const coll = new Intl.Collator('nb', { numeric: true, sensitivity: 'base' });
+  combineList.sort((a, b) => coll.compare(a.name, b.name) * (sortAsc ? 1 : -1));
+  $('#cSort').textContent = sortAsc ? 'Sorter Å–A' : 'Sorter A–Å';
+  sortAsc = !sortAsc; renderCombine();
+}
+async function doCombine(andSave) {
+  if (!combineList.length) return;
+  if (state.dirty && state.pages.length && !(await yesNo('Dokumentet som er åpent har ulagrede endringer. Erstatte det med de kombinerte filene?', 'Erstatt'))) return;
+  busy('Kombinerer…');
+  try {
+    const list = combineList;
+    resetDocument();
+    for (const it of list) await addDocToState(it);
+    state.combined = list.length > 1;
+    const nm = ($('#cName').value || 'Kombinert').trim().replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, '-');
+    state.fileName = list.length > 1 ? nm + '.pdf' : list[0].name;
+    state.dirty = list.length > 1;
+    combineList = []; renderCombine(); closeCombine();
+    showDocument(true);
+  } finally { busy(null); }
+  if (andSave) await save();
+  else toast('Kombinert – trykk Lagre når du er fornøyd');
+}
+$('#cAdd').onclick = () => $('#fileCombine').click();
+$('#cAdd2').onclick = () => $('#fileCombine').click();
+$('#cSort').onclick = sortCombine;
+$('#cClose').onclick = closeCombine;
+$('#cOpen').onclick = () => doCombine(false);
+$('#cGo').onclick = () => doCombine(true);
+$('#fileCombine').onchange = e => { addToCombine(e.target.files); e.target.value = ''; };
 
 /* =========================================================
    Viewer
@@ -410,7 +604,8 @@ function rebuild() {
   state.pages.forEach((p, i) => {
     const el = document.createElement('div');
     el.className = 'page'; el.dataset.id = p.id;
-    el.innerHTML = `<span class="pnum">${i + 1}</span><canvas class="pdf"></canvas><canvas class="ann"></canvas>`;
+    el.title = '';
+    el.innerHTML = `<span class="pnum" title="${state.docs[p.doc].name.replace(/[&<>"']/g, '')}">${i + 1}</span><canvas class="pdf"></canvas><canvas class="ann"></canvas>`;
     pagesEl.appendChild(el);
   });
   layout();
@@ -570,7 +765,7 @@ function updateCurrentPage() {
   if (idx !== currentIdx || !thumbsEl.querySelector('.current')) {
     currentIdx = idx;
     thumbsEl.querySelectorAll('.thumb').forEach((t, i) => t.classList.toggle('current', i === idx));
-    const cur = thumbsEl.children[idx];
+    const cur = thumbsEl.querySelectorAll('.thumb')[idx];
     if (cur && !$('#sidebar').classList.contains('hidden')) {
       const r = cur.getBoundingClientRect(), sr = thumbsEl.getBoundingClientRect();
       if (r.top < sr.top || r.bottom > sr.bottom) cur.scrollIntoView({ block: 'nearest' });
@@ -605,6 +800,11 @@ function buildThumbs() {
         <button data-act="rotl" title="Roter mot klokka">⟲</button><button data-act="rotr" title="Roter med klokka">⟳</button>
         <button data-act="up" title="Flytt opp" ${i === 0 ? 'disabled' : ''}>↑</button><button data-act="down" title="Flytt ned" ${i === n - 1 ? 'disabled' : ''}>↓</button>
         <button data-act="del" class="del" title="Slett side">✕</button></div></div>`;
+    if (i === 0 || state.pages[i - 1].doc !== p.doc) {
+      const h = document.createElement('div'); h.className = 'tfile';
+      h.textContent = state.docs[p.doc].name; h.title = state.docs[p.doc].name;
+      thumbsEl.appendChild(h);
+    }
     thumbsEl.appendChild(d); tio.observe(d);
   });
 }
@@ -905,7 +1105,8 @@ async function save() {
   busy('Lager PDF…');
   try {
     const bytes = await exportPdf();
-    const name = state.fileName.replace(/\.pdf$/i, '') + '-redigert.pdf';
+    const base = state.fileName.replace(/\.pdf$/i, '');
+    const name = state.combined ? base + '.pdf' : base + '-redigert.pdf';
     let saved = false;
     if (window.claude && window.claude.use) {          // running as a published Claude artifact
       const dl = await platformDownloads;
@@ -993,6 +1194,7 @@ $('#fontSize').addEventListener('change', e => {
 document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
 const commands = {
   open: () => $('#fileOpen').click(),
+  combine: () => openCombine(),
   append: () => state.pages.length ? $('#fileAppend').click() : $('#fileOpen').click(),
   save, undo, redo,
   zoomIn: () => { state.fit = null; setScale(state.scale * 1.2); },
@@ -1015,6 +1217,7 @@ window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', e => {
   e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging');
   const files = [...e.dataTransfer.files]; if (!files.length) return;
+  if (!$('#combine').hidden) return addToCombine(files);
   if (!state.pages.length) return loadFiles(files, false);
   ask('Hva vil du gjøre med filen(e)?', [{ label: 'Avbryt', value: null }, { label: 'Åpne som nytt', value: 'new' }, { label: 'Legg til sidene', value: 'add', primary: true }])
     .then(v => v && loadFiles(files, v === 'add'));
@@ -1023,6 +1226,7 @@ window.addEventListener('drop', e => {
 // Keyboard
 window.addEventListener('keydown', e => {
   if (e.target.matches('input, textarea, select')) return;
+  if (!$('#combine').hidden) { if (e.key === 'Escape') closeCombine(); return; }
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (mod && k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
   else if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); redo(); }
